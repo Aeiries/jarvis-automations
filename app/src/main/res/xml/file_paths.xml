@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- The self-updater downloads new APKs into cacheDir/updates and
+         shares them with the system installer through FileProvider. -->
+    <cache-path name="updates" path="updates/" />
+</paths>
