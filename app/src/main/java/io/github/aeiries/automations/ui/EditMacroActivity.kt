@@ -284,7 +284,7 @@ class EditMacroActivity : AppCompatActivity() {
             }
             TriggerType.WIFI_HOME -> {
                 triggerConfig.addView(textField("Home Wi-Fi name (SSID)", ssidValue) { ssidValue = it })
-                triggerConfig.addView(note("Android only reveals the Wi-Fi name to apps with location permission, so Jarvis Automations will ask for it when you save. Without it, this trigger simply won't fire — everything else still works."))
+                triggerConfig.addView(note("Android only reveals the Wi-Fi name to apps with location permission, so AutoMate will ask for it when you save. Without it, this trigger simply won't fire — everything else still works."))
             }
             TriggerType.WIFI_LEFT -> {
                 triggerConfig.addView(textField("Wi-Fi name to watch (blank = any)", ssidValue) { ssidValue = it })
@@ -449,7 +449,7 @@ class EditMacroActivity : AppCompatActivity() {
             }
             ActionType.SPEAK_TEXT -> {
                 container.addView(textField("Text to speak out loud", state.text) { state.text = it })
-                container.addView(note("You can use {time}, {battery} and {date} — Jarvis fills them in when it speaks. Example: “It's {time}, battery at {battery} percent.”"))
+                container.addView(note("You can use {time}, {battery} and {date} — AutoMate fills them in when it speaks. Example: “It's {time}, battery at {battery} percent.”"))
             }
             ActionType.SHOW_NOTIFICATION -> {
                 container.addView(textField("Notification text", state.text) { state.text = it })
