@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jarvis Automations</string>
+    <string name="service_channel_name">Automation engine</string>
+    <string name="service_notification_text">Jarvis Automations is running, watching your triggers.</string>
+    <string name="action_channel_name">Macro notifications</string>
+</resources>
