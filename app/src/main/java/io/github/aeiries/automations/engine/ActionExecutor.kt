@@ -113,7 +113,7 @@ class ActionExecutor(private val context: Context) {
         }
         val text = macro.actionParams["text"].orEmpty().ifBlank { macro.name }
         val notification = NotificationCompat.Builder(appContext, ACTION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_bolt)
             .setContentTitle(macro.name)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
