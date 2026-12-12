@@ -17,6 +17,14 @@
     <!-- Only requested at runtime when a "Home Wi-Fi" trigger is configured;
          needed for Android to reveal the connected SSID. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Bluetooth device-connect triggers. BLUETOOTH_CONNECT (Android 12+)
+         is requested at runtime from the setup card; it is what lets the app
+         read the connecting device's name. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Do Not Disturb actions; the actual access is a special grant the
+         user gives in system settings, linked from the setup card. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
         android:name=".JarvisApp"
