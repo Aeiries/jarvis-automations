@@ -25,6 +25,7 @@ import io.github.aeiries.automations.data.MacroStore
 import io.github.aeiries.automations.engine.ActionExecutor
 import io.github.aeiries.automations.engine.AlarmScheduler
 import io.github.aeiries.automations.engine.AutomationService
+import io.github.aeiries.automations.engine.UpdateChecker
 import io.github.aeiries.automations.model.Macro
 
 class MainActivity : AppCompatActivity() {
@@ -81,8 +82,34 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        findViewById<TextView>(R.id.updateStatus).text =
+            "Version ${currentVersionName()} — updates are also checked automatically every day."
+        findViewById<Button>(R.id.btnUpdate).setOnClickListener {
+            val status = findViewById<TextView>(R.id.updateStatus)
+            val button = findViewById<Button>(R.id.btnUpdate)
+            button.isEnabled = false
+            status.text = "Checking for updates…"
+            UpdateChecker.checkNow(this) { outcome ->
+                button.isEnabled = true
+                status.text = when (outcome) {
+                    UpdateChecker.Outcome.UP_TO_DATE ->
+                        "You're on the latest version (${currentVersionName()})."
+                    UpdateChecker.Outcome.UPDATE_READY ->
+                        "Update downloaded — tap the notification to install it."
+                    UpdateChecker.Outcome.FAILED ->
+                        "Couldn't check just now. Try again when you have a connection."
+                }
+            }
+        }
+
         // Start the engine (also re-arms time alarms).
         AutomationService.start(this)
+    }
+
+    private fun currentVersionName(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+    } catch (e: Exception) {
+        ""
     }
 
     override fun onResume() {
