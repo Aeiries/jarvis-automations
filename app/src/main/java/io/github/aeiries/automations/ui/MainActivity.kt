@@ -35,6 +35,11 @@ class MainActivity : AppCompatActivity() {
             refreshSetupCard()
         }
 
+    private val bluetoothPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            refreshSetupCard()
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -50,6 +55,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<Button>(R.id.btnBattery).setOnClickListener { openBatteryExemption() }
+        findViewById<Button>(R.id.btnDnd).setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "Open Settings → Notifications → Do Not Disturb → App access to allow this app.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+        findViewById<Button>(R.id.btnBluetooth).setOnClickListener {
+            if (Build.VERSION.SDK_INT >= 31) {
+                bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+        }
 
         // Start the engine (also re-arms time alarms).
         AutomationService.start(this)
@@ -69,6 +90,12 @@ class MainActivity : AppCompatActivity() {
             PackageManager.PERMISSION_GRANTED
         val power = getSystemService(POWER_SERVICE) as PowerManager
         val batteryOk = power.isIgnoringBatteryOptimizations(packageName)
+        val notificationManager =
+            getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val dndOk = notificationManager.isNotificationPolicyAccessGranted
+        val bluetoothOk = Build.VERSION.SDK_INT < 31 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
 
         findViewById<Button>(R.id.btnNotifications).apply {
             isEnabled = !notificationsOk
@@ -79,8 +106,17 @@ class MainActivity : AppCompatActivity() {
             text = if (batteryOk) "Battery exemption granted ✓"
             else "Exempt from battery optimization"
         }
+        findViewById<Button>(R.id.btnDnd).apply {
+            isEnabled = !dndOk
+            text = if (dndOk) "Do Not Disturb control allowed ✓"
+            else "Allow Do Not Disturb control"
+        }
+        findViewById<Button>(R.id.btnBluetooth).apply {
+            isEnabled = !bluetoothOk
+            text = if (bluetoothOk) "Bluetooth allowed ✓" else "Allow Bluetooth"
+        }
         findViewById<View>(R.id.setupCard).visibility =
-            if (notificationsOk && batteryOk) View.GONE else View.VISIBLE
+            if (notificationsOk && batteryOk && dndOk && bluetoothOk) View.GONE else View.VISIBLE
     }
 
     private fun openBatteryExemption() {
