@@ -90,7 +90,9 @@ class ActionExecutor(private val context: Context) {
         try {
             player.setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    // Notification stream, not media: macro sounds follow
+                    // the notification volume, per Dusty's request.
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )
@@ -112,10 +114,18 @@ class ActionExecutor(private val context: Context) {
         }
     }
 
+    /** Spoken text rides the notification stream too, same as played sounds. */
+    private fun notificationSpeechAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+
     private fun speak(text: String) {
         if (text.isBlank()) return
         val engine = tts
         if (engine != null && ttsReady) {
+            engine.setAudioAttributes(notificationSpeechAttributes())
             engine.speak(text, TextToSpeech.QUEUE_ADD, null, "macro-${System.currentTimeMillis()}")
             return
         }
@@ -125,6 +135,7 @@ class ActionExecutor(private val context: Context) {
                 if (status == TextToSpeech.SUCCESS) {
                     ttsReady = true
                     tts?.language = Locale.getDefault()
+                    tts?.setAudioAttributes(notificationSpeechAttributes())
                     val queued = pendingSpeech.toList()
                     pendingSpeech.clear()
                     queued.forEach {
