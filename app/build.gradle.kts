@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.aeiries.automations"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.0.1"
+        versionCode = 4
+        versionName = "2.0.2"
     }
 
     // Release signing is driven entirely by environment variables set in CI:
