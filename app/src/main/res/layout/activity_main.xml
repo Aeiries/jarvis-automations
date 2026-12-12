@@ -13,7 +13,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Jarvis Automations"
+            android:text="@string/app_name"
             android:textAppearance="?attr/textAppearanceHeadlineMedium" />
 
         <!-- First-run / setup card -->
@@ -91,5 +91,21 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="+ Add macro" />
+
+        <TextView
+            android:id="@+id/updateStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Updates are checked automatically every day."
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <Button
+            android:id="@+id/btnUpdate"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Check for updates" />
     </LinearLayout>
 </ScrollView>
