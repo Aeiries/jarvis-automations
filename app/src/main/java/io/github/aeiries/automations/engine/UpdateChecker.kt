@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -42,6 +44,8 @@ object UpdateChecker {
     private const val CHANNEL_ID = "app_updates"
     private const val NOTIFICATION_ID = 2001
 
+    enum class Outcome { UP_TO_DATE, UPDATE_READY, FAILED }
+
     fun maybeCheck(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
@@ -51,19 +55,34 @@ object UpdateChecker {
         thread(name = "update-check") { check(appContext) }
     }
 
-    private fun check(context: Context) {
-        try {
+    /** Manual check from the app's "Check for updates" button. Ignores the
+     *  daily throttle and always re-offers the install notification, then
+     *  reports the outcome on the main thread. */
+    fun checkNow(context: Context, onResult: (Outcome) -> Unit) {
+        val appContext = context.applicationContext
+        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_NOTIFIED_CODE, -1).apply()
+        thread(name = "update-check-now") {
+            val outcome = check(appContext)
+            Handler(Looper.getMainLooper()).post { onResult(outcome) }
+        }
+    }
+
+    private fun check(context: Context): Outcome {
+        return try {
             val json = JSONObject(fetchText(VERSION_URL))
             val remoteCode = json.optInt("versionCode", -1)
             val remoteName = json.optString("versionName", "")
             val apkUrl = json.optString("apkUrl", "")
-            if (remoteCode < 0 || apkUrl.isBlank()) return
-            if (remoteCode.toLong() <= installedVersionCode(context)) return
+            if (remoteCode < 0 || apkUrl.isBlank()) return Outcome.FAILED
+            if (remoteCode.toLong() <= installedVersionCode(context)) return Outcome.UP_TO_DATE
 
-            val apk = downloadApk(context, apkUrl) ?: return
+            val apk = downloadApk(context, apkUrl) ?: return Outcome.FAILED
             notifyUpdate(context, apk, remoteName, remoteCode)
+            Outcome.UPDATE_READY
         } catch (e: Exception) {
-            // Offline or a bad response: try again tomorrow.
+            // Offline or a bad response: the daily check tries again tomorrow.
+            Outcome.FAILED
         }
     }
 
