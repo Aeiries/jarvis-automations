@@ -46,21 +46,23 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="Do this (action)"
+            android:text="Do this (actions, in order)"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
-        <Spinner
-            android:id="@+id/actionSpinner"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" />
-
         <LinearLayout
-            android:id="@+id/actionConfig"
+            android:id="@+id/actionsContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:orientation="vertical" />
+
+        <Button
+            android:id="@+id/btnAddAction"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="+ Add action" />
 
         <Button
             android:id="@+id/btnSave"

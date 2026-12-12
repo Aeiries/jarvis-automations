@@ -35,7 +35,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Two permissions keep your macros reliable:\n• Notifications — lets macros speak up with alerts, and keeps the engine notification visible.\n• Battery exemption — stops Samsung from putting the engine to sleep, so charger and battery triggers fire on time." />
+                android:text="These permissions power your macros:\n• Notifications — lets macros speak up with alerts, and keeps the engine notification visible.\n• Battery exemption — stops Samsung from putting the engine to sleep, so charger and battery triggers fire on time.\n• Do Not Disturb access — lets Bedtime-style macros turn Do Not Disturb on and off.\n• Bluetooth — lets the app tell which device connected, for Car mode." />
 
             <Button
                 android:id="@+id/btnNotifications"
@@ -52,6 +52,22 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="Exempt from battery optimization" />
+
+            <Button
+                android:id="@+id/btnDnd"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Allow Do Not Disturb control" />
+
+            <Button
+                android:id="@+id/btnBluetooth"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Allow Bluetooth" />
         </LinearLayout>
 
         <TextView
