@@ -120,6 +120,8 @@ class AutomationService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Alarms don't survive reboot or edits; (re)arming here covers both.
         AlarmScheduler.scheduleAll(this)
+        // Daily self-update check (throttled inside UpdateChecker).
+        UpdateChecker.maybeCheck(this)
         if (intent?.action == ACTION_BOOT) {
             fireMacros(TriggerType.BOOT)
         }
