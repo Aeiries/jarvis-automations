@@ -3,11 +3,14 @@ package io.github.aeiries.automations.engine
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
@@ -15,9 +18,12 @@ import androidx.core.content.ContextCompat
 import io.github.aeiries.automations.R
 import io.github.aeiries.automations.model.ActionType
 import io.github.aeiries.automations.model.Macro
+import io.github.aeiries.automations.model.MacroAction
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
-/** Runs a macro's action. Every failure path is a quiet no-op — never a crash. */
+/** Runs a macro's actions, in order. Every failure path is a quiet no-op — never a crash. */
 class ActionExecutor(private val context: Context) {
 
     private val appContext = context.applicationContext
@@ -28,16 +34,53 @@ class ActionExecutor(private val context: Context) {
     private val pendingSpeech = mutableListOf<String>()
 
     fun run(macro: Macro) {
-        try {
-            when (macro.actionType) {
-                ActionType.PLAY_SOUND -> playSound(macro.actionParams["uri"].orEmpty())
-                ActionType.SPEAK_TEXT -> speak(macro.actionParams["text"].orEmpty())
-                ActionType.SHOW_NOTIFICATION -> notify(macro)
-                ActionType.SET_VOLUME -> setVolume(macro.actionParams["percent"]?.toIntOrNull() ?: 50)
+        macro.actions.forEach { action ->
+            try {
+                runAction(macro, action)
+            } catch (e: Exception) {
+                // A broken action must never take the engine (or the
+                // remaining actions) down with it.
             }
-        } catch (e: Exception) {
-            // A broken macro must never take the engine down with it.
         }
+    }
+
+    private fun runAction(macro: Macro, action: MacroAction) {
+        when (action.type) {
+            ActionType.PLAY_SOUND -> playSound(action.params["uri"].orEmpty())
+            ActionType.SPEAK_TEXT -> speak(expandVariables(action.params["text"].orEmpty()))
+            ActionType.SHOW_NOTIFICATION -> notify(macro, action.params["text"].orEmpty())
+            ActionType.SET_VOLUME -> setVolume(
+                action.params["percent"]?.toIntOrNull() ?: 50,
+                action.params["stream"].orEmpty()
+            )
+            ActionType.SET_DND -> setDoNotDisturb(action.params["mode"] == "on")
+            ActionType.OPEN_APP -> openApp(action.params["package"].orEmpty())
+        }
+    }
+
+    /** Speak/notification text may embed {time}, {battery} and {date}. */
+    private fun expandVariables(text: String): String {
+        if (!text.contains('{')) return text
+        var result = text
+        if (result.contains("{time}")) {
+            result = result.replace("{time}", SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()))
+        }
+        if (result.contains("{date}")) {
+            result = result.replace("{date}", SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date()))
+        }
+        if (result.contains("{battery}")) {
+            result = result.replace("{battery}", batteryPercent()?.toString() ?: "unknown")
+        }
+        return result
+    }
+
+    private fun batteryPercent(): Int? {
+        val intent = appContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return null
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) return null
+        return level * 100 / scale
     }
 
     private fun playSound(uriString: String) {
@@ -94,7 +137,7 @@ class ActionExecutor(private val context: Context) {
         }
     }
 
-    private fun notify(macro: Macro) {
+    private fun notify(macro: Macro, rawText: String) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(appContext, android.Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
@@ -111,7 +154,7 @@ class ActionExecutor(private val context: Context) {
                 )
             )
         }
-        val text = macro.actionParams["text"].orEmpty().ifBlank { macro.name }
+        val text = expandVariables(rawText).ifBlank { macro.name }
         val notification = NotificationCompat.Builder(appContext, ACTION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_bolt)
             .setContentTitle(macro.name)
@@ -122,11 +165,34 @@ class ActionExecutor(private val context: Context) {
         manager.notify(macro.id.hashCode(), notification)
     }
 
-    private fun setVolume(percent: Int) {
+    private fun setVolume(percent: Int, streamKey: String) {
         val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val stream = if (streamKey == "ring") AudioManager.STREAM_RING else AudioManager.STREAM_MUSIC
+        val max = audio.getStreamMaxVolume(stream)
         val target = (max * percent.coerceIn(0, 100)) / 100
-        audio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+        audio.setStreamVolume(stream, target, 0)
+    }
+
+    private fun setDoNotDisturb(on: Boolean) {
+        val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Without policy access this silently does nothing; the setup card
+        // in the app walks the user through granting it.
+        if (!manager.isNotificationPolicyAccessGranted) return
+        manager.setInterruptionFilter(
+            if (on) {
+                // Priority mode: alarms and priority contacts still get through.
+                NotificationManager.INTERRUPTION_FILTER_PRIORITY
+            } else {
+                NotificationManager.INTERRUPTION_FILTER_ALL
+            }
+        )
+    }
+
+    private fun openApp(packageName: String) {
+        if (packageName.isBlank()) return // No app chosen yet.
+        val launch = appContext.packageManager.getLaunchIntentForPackage(packageName) ?: return
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        appContext.startActivity(launch)
     }
 
     fun shutdown() {

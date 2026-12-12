@@ -15,7 +15,7 @@ class TimeAlarmReceiver : BroadcastReceiver() {
         if (intent.action != ACTION_FIRE) return
         val macroId = intent.getStringExtra(EXTRA_MACRO_ID) ?: return
         val macro = MacroStore(context).get(macroId) ?: return
-        if (macro.enabled && macro.triggerType == TriggerType.TIME_OF_DAY) {
+        if (macro.enabled && macro.triggerType == TriggerType.TIME_OF_DAY && macro.isInWindow()) {
             // goAsync keeps the process alive briefly: playing a sound or
             // starting TTS is asynchronous, and a plain onReceive return
             // would let Android kill the process before anything is heard.

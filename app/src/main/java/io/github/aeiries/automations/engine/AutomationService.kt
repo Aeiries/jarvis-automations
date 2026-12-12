@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -21,6 +22,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import io.github.aeiries.automations.R
 import io.github.aeiries.automations.data.MacroStore
+import io.github.aeiries.automations.model.Macro
 import io.github.aeiries.automations.model.TriggerType
 import io.github.aeiries.automations.ui.MainActivity
 
@@ -28,8 +30,10 @@ import io.github.aeiries.automations.ui.MainActivity
  * The engine. Runs in the foreground (with a quiet persistent notification,
  * the same approach MacroDroid uses) so Android doesn't kill it, and:
  *  - runtime-registers receivers for power connected/disconnected,
- *    battery low, and battery-changed (to catch the 100% edge),
- *  - watches Wi-Fi connections with a NetworkCallback for home-Wi-Fi macros,
+ *    battery low / battery-changed (100% edge and level crossings),
+ *    Bluetooth connections and headphone plugs,
+ *  - watches Wi-Fi connections with a NetworkCallback for home-Wi-Fi and
+ *    leaving-Wi-Fi macros,
  *  - fires "boot" macros when started by the BootReceiver.
  * Time-of-day macros are handled separately by AlarmManager + TimeAlarmReceiver.
  */
@@ -43,7 +47,10 @@ class AutomationService : Service() {
     /** True once battery_full has fired for the current charge session. */
     private var fullFiredThisCharge = false
 
-    /** Last SSID seen, so home-Wi-Fi macros fire once per connection. */
+    /** Last battery percent seen, for battery_level crossing detection. */
+    private var lastPercent: Int? = null
+
+    /** Last SSID seen, so Wi-Fi macros fire once per connection. */
     private var lastSsid: String? = null
 
     private val powerReceiver = object : BroadcastReceiver() {
@@ -59,6 +66,19 @@ class AutomationService : Service() {
                 }
                 Intent.ACTION_BATTERY_LOW -> fireMacros(TriggerType.BATTERY_LOW)
                 Intent.ACTION_BATTERY_CHANGED -> handleBatteryChanged(intent)
+                Intent.ACTION_HEADSET_PLUG -> {
+                    if (intent.getIntExtra("state", 0) == 1) {
+                        fireMacros(TriggerType.HEADSET_PLUGGED)
+                    }
+                }
+                BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                    val name = bluetoothDeviceName(intent)
+                    fireMacros(TriggerType.BLUETOOTH_CONNECTED) { macro ->
+                        val wanted = macro.triggerParams["device"].orEmpty()
+                        wanted.isBlank() ||
+                            (name != null && wanted.equals(name, ignoreCase = true))
+                    }
+                }
             }
         }
     }
@@ -68,14 +88,23 @@ class AutomationService : Service() {
             if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return
             val ssid = currentSsid(caps) ?: return
             if (ssid == lastSsid) return
+            val previous = lastSsid
             lastSsid = ssid
+            if (previous != null) {
+                // Moved from one network to another: that is also "leaving".
+                fireWifiLeft(previous)
+            }
             fireMacros(TriggerType.WIFI_HOME) { macro ->
                 macro.triggerParams["ssid"].orEmpty().equals(ssid, ignoreCase = true)
             }
         }
 
         override fun onLost(network: Network) {
+            val previous = lastSsid
             lastSsid = null
+            if (previous != null) {
+                fireWifiLeft(previous)
+            }
         }
     }
 
@@ -131,6 +160,45 @@ class AutomationService : Service() {
             // Re-arm once it drops below full (e.g. unplugged at 100, used, replugged).
             fullFiredThisCharge = fullFiredThisCharge && charging
         }
+        // Battery-level crossings (edge-detected against the previous reading).
+        val previous = lastPercent
+        lastPercent = percent
+        if (previous != null && previous != percent) {
+            fireMacros(TriggerType.BATTERY_LEVEL) { macro ->
+                val target = macro.triggerParams["percent"]?.toIntOrNull() ?: -1
+                if (target < 0) {
+                    false
+                } else if (macro.triggerParams["direction"] == "above") {
+                    previous < target && percent >= target
+                } else {
+                    previous > target && percent <= target
+                }
+            }
+        }
+    }
+
+    private fun fireWifiLeft(leftSsid: String) {
+        fireMacros(TriggerType.WIFI_LEFT) { macro ->
+            val wanted = macro.triggerParams["ssid"].orEmpty()
+            wanted.isBlank() || wanted.equals(leftSsid, ignoreCase = true)
+        }
+    }
+
+    private fun bluetoothDeviceName(intent: Intent): String? {
+        val device: BluetoothDevice? =
+            if (Build.VERSION.SDK_INT >= 33) {
+                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+            }
+        // Reading the name needs BLUETOOTH_CONNECT on Android 12+; without
+        // it this throws/returns null and only "any device" macros fire.
+        return try {
+            device?.name?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (e: SecurityException) {
+            null
+        }
     }
 
     private fun currentSsid(caps: NetworkCapabilities): String? {
@@ -143,9 +211,9 @@ class AutomationService : Service() {
         return ssid?.takeIf { it.isNotEmpty() && it != "<unknown ssid>" }
     }
 
-    private fun fireMacros(type: TriggerType, extraMatch: (io.github.aeiries.automations.model.Macro) -> Boolean = { true }) {
+    private fun fireMacros(type: TriggerType, extraMatch: (Macro) -> Boolean = { true }) {
         store.loadAll()
-            .filter { it.enabled && it.triggerType == type && extraMatch(it) }
+            .filter { it.enabled && it.triggerType == type && it.isInWindow() && extraMatch(it) }
             .forEach { executor.run(it) }
     }
 
@@ -158,6 +226,8 @@ class AutomationService : Service() {
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(Intent.ACTION_BATTERY_LOW)
             addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_HEADSET_PLUG)
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
         }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(powerReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
