@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification small icon: simple gold bolt silhouette (the launcher icon is the rings artwork). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFC857"
+        android:pathData="M60,14 L28,60 L48,60 L42,94 L80,44 L58,44 Z" />
+</vector>
