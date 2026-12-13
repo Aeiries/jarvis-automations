@@ -89,13 +89,15 @@ class MainActivity : AppCompatActivity() {
             val button = findViewById<Button>(R.id.btnUpdate)
             button.isEnabled = false
             status.text = "Checking for updates…"
-            UpdateChecker.checkNow(this) { outcome ->
+            UpdateChecker.checkNow(this) { outcome, apkUrl ->
                 button.isEnabled = true
                 status.text = when (outcome) {
                     UpdateChecker.Outcome.UP_TO_DATE ->
                         "You're on the latest version (${currentVersionName()})."
-                    UpdateChecker.Outcome.UPDATE_READY ->
-                        "Update downloaded — tap the notification to install it."
+                    UpdateChecker.Outcome.UPDATE_READY -> {
+                        if (apkUrl != null) UpdateChecker.openDownload(this, apkUrl)
+                        "Update available — opening the download in your browser…"
+                    }
                     UpdateChecker.Outcome.FAILED ->
                         "Couldn't check just now. Try again when you have a connection."
                 }
