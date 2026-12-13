@@ -26,11 +26,12 @@
          user gives in system settings, linked from the setup card. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
-    <!-- Self-updater: checks the GitHub repo once a day for a newer build,
-         downloads it in the background, and offers the install. The user
-         still taps Android's own Update prompt; nothing installs silently. -->
+    <!-- Update checker: reads version.json from the GitHub repo once a day.
+         Deliberately NO install-packages permission and no self-download:
+         Play Protect treats sideloaded apps that can install packages as
+         droppers and blocks them. The update notification instead opens
+         the APK in the browser, which installs it like any download. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".JarvisApp"
@@ -72,17 +73,6 @@
         <receiver
             android:name=".engine.TimeAlarmReceiver"
             android:exported="false" />
-
-        <!-- Shares the downloaded update APK with the system installer. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
 
     </application>
 </manifest>
