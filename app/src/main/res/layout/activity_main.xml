@@ -113,7 +113,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:gravity="center"
-            android:text="© @Aeiries"
+            android:text="© 2026 @Aeiries — All rights reserved."
             android:textAppearance="?attr/textAppearanceBodySmall" />
     </LinearLayout>
 </ScrollView>
