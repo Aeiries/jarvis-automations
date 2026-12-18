@@ -4,7 +4,7 @@
 
     <!-- Engine -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -60,7 +60,11 @@
         <service
             android:name=".engine.AutomationService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-configured automation engine that runs continuously to respond to charger, battery, Bluetooth, headphone and Wi-Fi events the user set up" />
+        </service>
 
         <receiver
             android:name=".engine.BootReceiver"
