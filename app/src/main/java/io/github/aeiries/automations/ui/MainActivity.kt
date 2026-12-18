@@ -1,6 +1,7 @@
 package io.github.aeiries.automations.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -65,6 +66,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<Button>(R.id.btnBattery).setOnClickListener { openBatteryExemption() }
+        findViewById<Button>(R.id.btnExactAlarm).setOnClickListener { openExactAlarmSettings() }
         findViewById<Button>(R.id.btnDnd).setOnClickListener {
             try {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
@@ -134,6 +136,8 @@ class MainActivity : AppCompatActivity() {
         val bluetoothOk = Build.VERSION.SDK_INT < 31 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
             PackageManager.PERMISSION_GRANTED
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        val exactOk = Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms()
 
         findViewById<Button>(R.id.btnNotifications).apply {
             isEnabled = !notificationsOk
@@ -143,6 +147,10 @@ class MainActivity : AppCompatActivity() {
             isEnabled = !batteryOk
             text = if (batteryOk) "Battery exemption granted ✓"
             else "Exempt from battery optimization"
+        }
+        findViewById<Button>(R.id.btnExactAlarm).apply {
+            isEnabled = !exactOk
+            text = if (exactOk) "Exact alarms allowed ✓" else "Allow exact alarms"
         }
         findViewById<Button>(R.id.btnDnd).apply {
             isEnabled = !dndOk
@@ -154,7 +162,22 @@ class MainActivity : AppCompatActivity() {
             text = if (bluetoothOk) "Bluetooth allowed ✓" else "Allow Bluetooth"
         }
         findViewById<View>(R.id.setupCard).visibility =
-            if (notificationsOk && batteryOk && dndOk && bluetoothOk) View.GONE else View.VISIBLE
+            if (notificationsOk && batteryOk && dndOk && bluetoothOk && exactOk) View.GONE else View.VISIBLE
+    }
+
+    private fun openExactAlarmSettings() {
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Open Settings → Apps → Special access → Alarms & reminders to allow this app.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun openBatteryExemption() {
