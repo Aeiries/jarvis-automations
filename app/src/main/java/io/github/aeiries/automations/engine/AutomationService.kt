@@ -1,5 +1,6 @@
 package io.github.aeiries.automations.engine
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -126,6 +127,34 @@ class AutomationService : Service() {
             fireMacros(TriggerType.BOOT)
         }
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // User swiped the app away from Recents: schedule a restart so the
+        // engine comes back instead of staying dead until the next open/boot.
+        try {
+            val restartIntent = Intent(this, AutomationService::class.java)
+            val pending = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(
+                    this, 1002, restartIntent,
+                    PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
+                )
+            } else {
+                PendingIntent.getService(
+                    this, 1002, restartIntent,
+                    PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC,
+                System.currentTimeMillis() + 2000,
+                pending
+            )
+        } catch (e: Exception) {
+            // Best effort only; START_STICKY and BootReceiver are other paths back.
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
@@ -280,7 +309,7 @@ class AutomationService : Service() {
             startForeground(
                 SERVICE_NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             )
         } else {
             startForeground(SERVICE_NOTIFICATION_ID, notification)
